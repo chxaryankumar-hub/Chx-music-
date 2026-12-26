@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#08090d" />
+<link rel="manifest" href="./manifest.json" />
+<link rel="apple-touch-icon" href="./icon.png" />
+<title>CHX Music</title>
+<style>
+  :root {
+    --bg: #08090d;
+    --card: rgba(255,255,255,0.05);
+    --glass: rgba(22, 25, 36, 0.62);
+    --glass-border: rgba(255, 255, 255, 0.14);
+    --accent: #a855f7;
+    --accent2: #22d3ee;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: radial-gradient(circle at 15% 10%, rgba(168,85,247,0.16), transparent 40%),
+                radial-gradient(circle at 85% 20%, rgba(34,211,238,0.12), transparent 45%),
+                var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    height: 100dvh; overflow: hidden; display: flex; flex-direction: column;
+  }
+  header { padding: 16px 18px 10px; display: flex; align-items: center; justify-content: space-between; }
+  .brand {
+    font-weight: 800; font-size: 20px; letter-spacing: 0.4px;
+    background: linear-gradient(90deg, #fff, #c084fc, #22d3ee);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .badge {
+    font-size: 11px; padding: 4px 10px; border-radius: 999px;
+    background: rgba(168,85,247,0.18); border: 1px solid rgba(168,85,247,0.4); color: #e9d5ff;
+  }
+  main { flex: 1; overflow-y: auto; padding: 6px 16px 175px; scroll-behavior: smooth; }
+  .screen { display: none; animation: fadeIn 0.2s ease; }
+  .screen.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; }
+  .chip {
+    padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    background: var(--card); border: 1px solid var(--glass-border); color: var(--muted);
+    white-space: nowrap; cursor: pointer;
+  }
+  .chip.active { background: linear-gradient(135deg, var(--accent), #6366f1); color: #fff; border-color: transparent; }
+  h2 { font-size: 17px; margin: 12px 0 10px; font-weight: 700; }
+  .track-list { display: flex; flex-direction: column; gap: 10px; }
+  .track {
+    display: flex; align-items: center; gap: 12px; padding: 9px 11px;
+    border-radius: 16px; background: var(--card); border: 1px solid rgba(255,255,255,0.06);
+    cursor: pointer; transition: 0.15s;
+  }
+  .track:active { transform: scale(0.98); background: rgba(255,255,255,0.1); }
+  .track img { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; background: #161822; flex-shrink: 0; }
+  .track-info { flex: 1; min-width: 0; }
+  .track-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track-sub { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icon-btn { background: none; border: none; color: var(--muted); font-size: 18px; padding: 6px; cursor: pointer; border-radius: 50%; }
+  .icon-btn.liked { color: #f43f5e; }
+
+  .search-box {
+    display: flex; align-items: center; gap: 10px; padding: 11px 14px;
+    border-radius: 18px; background: rgba(255,255,255,0.07);
+    border: 1px solid var(--glass-border); margin-bottom: 14px;
+  }
+  .search-box input { flex: 1; background: none; border: none; outline: none; color: #fff; font-size: 15px; }
+  .mood-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .mood-card { padding: 16px 14px; border-radius: 18px; font-weight: 700; font-size: 14px; cursor: pointer; border: 1px solid rgba(255,255,255,0.12); }
+
+  .dock-wrap { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 40; display: flex; flex-direction: column; gap: 9px; pointer-events: none; }
+  .liquid-glass {
+    pointer-events: auto; background: var(--glass);
+    backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255,255,255,0.18);
+  }
+  .mini-player { border-radius: 22px; padding: 8px 12px; display: flex; align-items: center; gap: 10px; touch-action: none; transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+  .mini-player img { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; background: #161822; }
+  .mini-meta { flex: 1; min-width: 0; cursor: pointer; }
+  .mini-controls { display: flex; align-items: center; gap: 4px; }
+  .ctrl-btn { width: 34px; height: 34px; border-radius: 50%; border: none; background: rgba(255,255,255,0.08); color: #fff; font-size: 14px; cursor: pointer; }
+  .ctrl-btn.play { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #05060a; font-weight: 800; }
+
+  .nav-bar { position: relative; border-radius: 999px; padding: 5px; display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; touch-action: none; }
+  .nav-pill {
+    position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 4); border-radius: 999px;
+    background: linear-gradient(135deg, rgba(168,85,247,0.52), rgba(34,211,238,0.42));
+    border: 1px solid rgba(255,255,255,0.32); transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); z-index: 0;
+  }
+  .nav-pill.dragging { transition: none; transform: translateX(var(--drag-x, 0px)) scale(1.04); }
+  .nav-item { position: relative; z-index: 1; text-align: center; padding: 9px 0; font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; user-select: none; }
+  .nav-item.active { color: #fff; }
+
+  .full-player {
+    position: fixed; inset: 0; z-index: 60;
+    background: radial-gradient(circle at top, rgba(168,85,247,0.28), #08090d 65%);
+    backdrop-filter: blur(28px); display: none; flex-direction: column; justify-content: space-between; padding: 22px 22px 34px;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .full-player.open { display: flex; }
+  .fp-art { width: min(76vw, 300px); height: min(76vw, 300px); margin: 16px auto; border-radius: 28px; object-fit: cover; background: #161822; border: 1px solid var(--glass-border); }
+  .seek-row { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+  input[type="range"] { flex: 1; accent-color: var(--accent2); }
+  .fp-btns { display: flex; justify-content: center; align-items: center; gap: 22px; margin-top: 14px; }
+  .fp-big { width: 64px; height: 64px; border-radius: 50%; border: none; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #06070b; font-size: 22px; font-weight: 900; cursor: pointer; }
+  .card-box { padding: 14px; border-radius: 18px; background: var(--card); border: 1px solid var(--glass-border); margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .action-btn { padding: 8px 14px; border-radius: 12px; border: none; font-weight: 700; background: linear-gradient(135deg, var(--accent), #6366f1); color: #fff; cursor: pointer; }
+  #yt-audio-host { position: fixed; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; bottom: 0; left: 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">CHX Music</div>
+  <span class="badge" id="net-status">Full Audio Ready</span>
+</header>
+
+<main>
+  <section id="tab-0" class="screen active">
+    <div class="chips" id="home-chips">
+      <div class="chip active" onclick="filterHome('all', this)">All</div>
+      <div class="chip" onclick="filterHome('hindi', this)">Hindi Hits</div>
+      <div class="chip" onclick="filterHome('lofi', this)">Lo-Fi</div>
+      <div class="chip" onclick="filterHome('phonk', this)">Phonk & Bass</div>
+    </div>
+    <h2>Quick Picks</h2>
+    <div class="track-list" id="quick-picks"></div>
+  </section>
+
+  <section id="tab-1" class="screen">
+    <div class="search-box">
+      <span>🔍</span>
+      <input id="search-input" type="search" placeholder="Search any YouTube song..." autocomplete="off" />
+      <span id="latency-tag" style="font-size:11px;color:#22d3ee;">40ms</span>
+    </div>
+    <div class="track-list" id="search-results"></div>
+    <h2>Browse Categories</h2>
+    <div class="mood-grid" id="mood-grid"></div>
+  </section>
+
+  <section id="tab-2" class="screen">
+    <div class="card-box">
+      <div>
+        <div style="font-weight:700;">Local Phone Audio</div>
+        <div style="font-size:12px;color:var(--muted);">Play MP3/FLAC/M4A from device</div>
+      </div>
+      <label class="action-btn">+ Add Files<input type="file" id="local-picker" accept="audio/*" multiple hidden /></label>
+    </div>
+    <h2>Liked Songs (<span id="liked-count">0</span>)</h2>
+    <div class="track-list" id="liked-list"></div>
+  </section>
+
+  <section id="tab-3" class="screen">
+    <h2>Playback & Engine</h2>
+    <div class="card-box">
+      <div><div style="font-weight:700;">Full Song Auto-Next</div><div style="font-size:12px;color:var(--muted);">Play complete songs continuously</div></div>
+      <input type="checkbox" id="autoplay-toggle" checked style="width:20px;height:20px;accent-color:#a855f7;" />
+    </div>
+    <div class="card-box">
+      <div><div style="font-weight:700;">Backup Liked Data</div><div style="font-size:12px;color:var(--muted);">Export JSON playlist</div></div>
+      <button class="action-btn" onclick="exportData()">Export</button>
+    </div>
+  </section>
+</main>
+
+<div class="dock-wrap">
+  <div class="mini-player liquid-glass" id="mini-player">
+    <img id="mini-art" src="https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg" alt="art" onclick="openFullPlayer()" />
+    <div class="mini-meta" onclick="openFullPlayer()">
+      <div class="track-title" id="mini-title">Lofi Hip Hop Radio</div>
+      <div class="track-sub" id="mini-artist">Lofi Girl</div>
+    </div>
+    <div class="mini-controls">
+      <button class="ctrl-btn" onclick="prevTrack()">⏮</button>
+      <button class="ctrl-btn play" id="mini-play" onclick="togglePlay()">▶</button>
+      <button class="ctrl-btn" onclick="nextTrack()">⏭</button>
+    </div>
+  </div>
+  <nav class="nav-bar liquid-glass" id="nav-bar">
+    <div class="nav-pill" id="nav-pill"></div>
+    <div class="nav-item active" onclick="switchTab(0)">Home</div>
+    <div class="nav-item" onclick="switchTab(1)">Search</div>
+    <div class="nav-item" onclick="switchTab(2)">Library</div>
+    <div class="nav-item" onclick="switchTab(3)">Profile</div>
+  </nav>
+</div>
+
+<div class="full-player" id="full-player">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <button class="ctrl-btn" onclick="closeFullPlayer()">⌄</button>
+    <span style="font-size:12px;letter-spacing:1px;color:var(--muted);">NOW PLAYING • FULL SONG</span>
+    <button class="icon-btn" id="fp-like" onclick="toggleLikeCurrent()">♥</button>
+  </div>
+  <img class="fp-art" id="fp-art" src="https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg" alt="cover" />
+  <div>
+    <div style="font-size:21px;font-weight:800;" id="fp-title">Lofi Hip Hop Radio</div>
+    <div style="font-size:14px;color:var(--muted);margin-top:4px;" id="fp-artist">Lofi Girl</div>
+  </div>
+  <div>
+    <div class="seek-row">
+      <span id="cur-time">0:00</span>
+      <input type="range" id="seek-bar" min="0" max="100" value="0" oninput="seekTo(this.value)" />
+      <span id="dur-time">0:00</span>
+    </div>
+    <div class="fp-btns">
+      <button class="ctrl-btn" style="width:46px;height:46px;" onclick="prevTrack()">⏮</button>
+      <button class="fp-big" id="fp-play" onclick="togglePlay()">▶</button>
+      <button class="ctrl-btn" style="width:46px;height:46px;" onclick="nextTrack()">⏭</button>
+    </div>
+  </div>
+</div>
+
+<div id="yt-audio-host"><div id="yt-player"></div></div>
+<audio id="local-audio"></audio>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+  const FALLBACK_SVG = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" rx="28" fill="#131622"/><text x="100" y="112" text-anchor="middle" fill="#fff" font-family="sans-serif" font-weight="800" font-size="34">CHX</text></svg>');
+  const SEED_TRACKS = [
+    { id: "jfKfPfyJRdk", title: "Lofi Hip Hop Radio - Beats to Relax", artist: "Lofi Girl", tag: "lofi" },
+    { id: "BddP6PYo2gs", title: "Kesariya - Full Song", artist: "Arijit Singh", tag: "hindi" },
+    { id: "sK7riqg2mr4", title: "Agar Tum Saath Ho - Full Audio", artist: "Alka Yagnik, Arijit Singh", tag: "hindi" },
+    { id: "U47Tr9BB_wE", title: "METAMORPHOSIS", artist: "INTERWORLD", tag: "phonk" },
+    { id: "rUxyKA_-grg", title: "Chill Study & Focus Beats", artist: "Chillhop Music", tag: "lofi" },
+    { id: "kJQP7kiw5Fk", title: "Despacito - Full Song", artist: "Luis Fonsi ft. Daddy Yankee", tag: "hindi" }
+  ];
+  const MOODS = [
+    { name: "Chill & Relax", q: "chill lofi beats full album", bg: "linear-gradient(135deg,#0ea5e9,#2563eb)" },
+    { name: "Pure Energy", q: "phonk workout bass music", bg: "linear-gradient(135deg,#f43f5e,#9333ea)" },
+    { name: "Hindi Romantic", q: "arijit singh full songs", bg: "linear-gradient(135deg,#ec4899,#8b5cf6)" },
+    { name: "Focus & Study", q: "deep focus ambient music", bg: "linear-gradient(135deg,#10b981,#0d9488)" },
+    { name: "Night Drive", q: "synthwave night drive music", bg: "linear-gradient(135deg,#6366f1,#1e1b4b)" },
+    { name: "Party & Dance", q: "bollywood party full songs", bg: "linear-gradient(135deg,#f59e0b,#ea580c)" }
+  ];
+  const PIPED_APIS = ["https://pipedapi.kavin.rocks", "https://pipedapi.adminforge.de", "https://api.piped.private.coffee"];
+
+  let queue = [...SEED_TRACKS], currentIdx = 0, liked = JSON.parse(localStorage.getItem("chx_liked") || "[]");
+  let cache = new Map(), ytPlayer = null, ytReady = false, isPlaying = false, activeTab = 0, switchLock = false;
+  const localAudio = document.getElementById("local-audio");
+  const hasNativeBridge = () => typeof window.CHXNative !== "undefined";
+
+  function artUrl(track) {
+    if (!track || track.localUrl) return FALLBACK_SVG;
+    if (track.id && /^[a-zA-Z0-9_-]{11}$/.test(track.id)) return `https://i.ytimg.com/vi/${track.id}/hqdefault.jpg`;
+    return FALLBACK_SVG;
+  }
+
+  function applyArt(imgEl, track) {
+    const id = track && track.id;
+    let step = 0;
+    imgEl.onerror = () => {
+      step++;
+      if (id && /^[a-zA-Z0-9_-]{11}$/.test(id)) {
+        if (step === 1) { imgEl.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`; return; }
+        if (step === 2) { imgEl.src = `https://i.ytimg.com/vi/${id}/default.jpg`; return; }
+      }
+      imgEl.onerror = null;
+      imgEl.src = FALLBACK_SVG;
+    };
+    imgEl.src = artUrl(track);
+  }
+
+  function renderTracks(list, containerId) {
+    const el = document.getElementById(containerId);
+    el.innerHTML = "";
+    list.forEach((t, idx) => {
+      const row = document.createElement("div");
+      row.className = "track";
+      const img = document.createElement("img");
+      img.loading = "lazy";
+      applyArt(img, t);
+      const info = document.createElement("div");
+      info.className = "track-info";
+      info.innerHTML = `<div class="track-title">${t.title}</div><div class="track-sub">${t.artist}</div>`;
+      const likeBtn = document.createElement("button");
+      likeBtn.className = `icon-btn ${liked.some(x => x.id === t.id) ? "liked" : ""}`;
+      likeBtn.textContent = "♥";
+      likeBtn.onclick = (e) => { e.stopPropagation(); toggleLike(t); likeBtn.classList.toggle("liked"); };
+      row.append(img, info, likeBtn);
+      row.onclick = () => { queue = list; playIndex(idx); };
+      el.appendChild(row);
+    });
+  }
+
+  function filterHome(tag, chip) {
+    document.querySelectorAll("#home-chips .chip").forEach(c => c.classList.remove("active"));
+    chip.classList.add("active");
+    renderTracks(tag === "all" ? SEED_TRACKS : SEED_TRACKS.filter(t => t.tag === tag), "quick-picks");
+  }
+
+  function initMoods() {
+    const grid = document.getElementById("mood-grid");
+    MOODS.forEach(m => {
+      const card = document.createElement("div");
+      card.className = "mood-card"; card.style.background = m.bg; card.textContent = m.name;
+      card.onclick = () => { document.getElementById("search-input").value = m.q; performSearch(m.q); };
+      grid.appendChild(card);
+    });
+  }
+
+  let searchTimer = null;
+  document.getElementById("search-input").addEventListener("input", (e) => {
+    const q = e.target.value.trim();
+    clearTimeout(searchTimer);
+    if (!q) { document.getElementById("search-results").innerHTML = ""; return; }
+    const t0 = performance.now();
+    const localHits = [...SEED_TRACKS, ...liked].filter(x => (x.title + " " + x.artist).toLowerCase().includes(q.toLowerCase()));
+    if (localHits.length) renderTracks(localHits, "search-results");
+    document.getElementById("latency-tag").textContent = Math.max(12, Math.round(performance.now() - t0)) + "ms";
+    searchTimer = setTimeout(() => performSearch(q), 220);
+  });
+
+  function extractVideoId(url) {
+    const m = (url || "").match(/(?:v=|\/shorts\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+    return m ? m[1] : null;
+  }
+
+  async function performSearch(q) {
+    if (cache.has(q)) { renderTracks(cache.get(q), "search-results"); return; }
+    document.getElementById("net-status").textContent = "Searching...";
+    for (const base of PIPED_APIS) {
+      try {
+        const res = await fetch(`${base}/search?q=${encodeURIComponent(q)}&filter=music_songs`);
+        if (!res.ok) continue;
+        const data = await res.json();
+        const items = (data.items || [])
+          .map(i => ({ id: extractVideoId(i.url), title: i.title, artist: i.uploaderName || "YouTube Music", duration: i.duration || 0 }))
+          .filter(i => i.id && (i.duration === 0 || i.duration >= 60)).slice(0, 18);
+        if (items.length) {
+          cache.set(q, items);
+          renderTracks(items, "search-results");
+          document.getElementById("net-status").textContent = "Full Audio Ready";
+          return;
+        }
+      } catch (_) {}
+    }
+    document.getElementById("net-status").textContent = "Offline / Fallback";
+  }
+
+  function onYouTubeIframeAPIReady() {
+    ytPlayer = new YT.Player("yt-player", {
+      height: "1", width: "1", videoId: SEED_TRACKS[0].id,
+      playerVars: { autoplay: 0, controls: 0, playsinline: 1, rel: 0 },
+      events: {
+        onReady: () => { ytReady = true; },
+        onStateChange: (e) => {
+          if (e.data === YT.PlayerState.PLAYING) setPlayState(true);
+          if (e.data === YT.PlayerState.PAUSED) setPlayState(false);
+          if (e.data === YT.PlayerState.ENDED && document.getElementById("autoplay-toggle").checked) nextTrack();
+        },
+        onError: () => { if (document.getElementById("autoplay-toggle").checked) nextTrack(); }
+      }
+    });
+  }
+
+  function playIndex(idx) {
+    if (switchLock) return;
+    switchLock = true;
+    setTimeout(() => { switchLock = false; }, 120);
+
+    currentIdx = (idx + queue.length) % queue.length;
+    const track = queue[currentIdx];
+
+    document.getElementById("mini-title").textContent = track.title;
+    document.getElementById("mini-artist").textContent = track.artist;
+    document.getElementById("fp-title").textContent = track.title;
+    document.getElementById("fp-artist").textContent = track.artist;
+    applyArt(document.getElementById("mini-art"), track);
+    applyArt(document.getElementById("fp-art"), track);
+    updateLikeIcon();
+
+    if (track.localUrl) {
+      if (ytReady && ytPlayer.stopVideo) ytPlayer.stopVideo();
+      localAudio.src = track.localUrl;
+      localAudio.play().catch(() => {});
+      setPlayState(true);
+    } else {
+      localAudio.pause();
+      if (ytReady) {
+        ytPlayer.stopVideo();
+        ytPlayer.loadVideoById({ videoId: track.id, startSeconds: 0 });
+        ytPlayer.playVideo();
+        setPlayState(true);
+      }
+    }
+
+    updateMediaSession(track);
+    if (hasNativeBridge()) window.CHXNative.updateNotification(track.title, track.artist, artUrl(track), true);
+  }
+
+  function togglePlay() {
+    const track = queue[currentIdx];
+    if (track && track.localUrl) {
+      if (localAudio.paused) { localAudio.play(); setPlayState(true); }
+      else { localAudio.pause(); setPlayState(false); }
+      return;
+    }
+    if (!ytReady) return;
+    if (isPlaying) { ytPlayer.pauseVideo(); setPlayState(false); }
+    else { ytPlayer.playVideo(); setPlayState(true); }
+  }
+
+  function setPlayState(state) {
+    isPlaying = state;
+    const icon = state ? "❚❚" : "▶";
+    document.getElementById("mini-play").textContent = icon;
+    document.getElementById("fp-play").textContent = icon;
+    if ("mediaSession" in navigator) navigator.mediaSession.playbackState = state ? "playing" : "paused";
+    if (hasNativeBridge()) {
+      const track = queue[currentIdx];
+      window.CHXNative.updateNotification(track.title, track.artist, artUrl(track), state);
+    }
+  }
+
+  function nextTrack() { playIndex(currentIdx + 1); }
+  function prevTrack() { playIndex(currentIdx - 1); }
+  window.CHXControls = { nextTrack, prevTrack, togglePlay };
+
+  function updateMediaSession(track) {
+    if (!("mediaSession" in navigator)) return;
+    const thumb = artUrl(track);
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: track.title, artist: track.artist, album: "CHX Music",
+      artwork: [{ src: thumb, sizes: "512x512", type: "image/jpeg" }]
+    });
+    navigator.mediaSession.setActionHandler("play", togglePlay);
+    navigator.mediaSession.setActionHandler("pause", togglePlay);
+    navigator.mediaSession.setActionHandler("previoustrack", prevTrack);
+    navigator.mediaSession.setActionHandler("nexttrack", nextTrack);
+  }
+
+  setInterval(() => {
+    const track = queue[currentIdx];
+    let cur = 0, dur = 0;
+    if (track && track.localUrl && !localAudio.paused) { cur = localAudio.currentTime; dur = localAudio.duration || 0; }
+    else if (ytReady && ytPlayer.getCurrentTime && isPlaying) { cur = ytPlayer.getCurrentTime(); dur = ytPlayer.getDuration() || 0; }
+    if (dur > 0) {
+      document.getElementById("seek-bar").value = (cur / dur) * 100;
+      document.getElementById("cur-time").textContent = fmt(cur);
+      document.getElementById("dur-time").textContent = fmt(dur);
+    }
+  }, 500);
+
+  function seekTo(val) {
+    const track = queue[currentIdx];
+    if (track && track.localUrl && localAudio.duration) localAudio.currentTime = (val / 100) * localAudio.duration;
+    else if (ytReady && ytPlayer.getDuration) ytPlayer.seekTo((val / 100) * ytPlayer.getDuration(), true);
+  }
+  function fmt(s) { const m = Math.floor(s / 60), sec = Math.floor(s % 60); return `${m}:${sec < 10 ? "0" : ""}${sec}`; }
+
+  function toggleLike(track) {
+    const idx = liked.findIndex(x => x.id === track.id);
+    if (idx >= 0) liked.splice(idx, 1); else liked.unshift(track);
+    localStorage.setItem("chx_liked", JSON.stringify(liked));
+    renderLibrary(); updateLikeIcon();
+  }
+  function toggleLikeCurrent() { toggleLike(queue[currentIdx]); }
+  function updateLikeIcon() { document.getElementById("fp-like").classList.toggle("liked", liked.some(x => x.id === queue[currentIdx]?.id)); }
+  function renderLibrary() { document.getElementById("liked-count").textContent = liked.length; renderTracks(liked, "liked-list"); }
+
+  document.getElementById("local-picker").addEventListener("change", (e) => {
+    const files = Array.from(e.target.files).map((f, i) => ({
+      id: "local_" + Date.now() + "_" + i, title: f.name.replace(/\.[^/.]+$/, ""), artist: "Local Device Audio", localUrl: URL.createObjectURL(f)
+    }));
+    if (files.length) { queue = files; renderTracks(files, "liked-list"); playIndex(0); }
+  });
+  localAudio.addEventListener("ended", () => { if (document.getElementById("autoplay-toggle").checked) nextTrack(); });
+
+  function exportData() {
+    const blob = new Blob([JSON.stringify({ app: "CHX Music", liked }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "chx-music-backup.json";
+    a.click();
+  }
+
+  const navBar = document.getElementById("nav-bar"), navPill = document.getElementById("nav-pill");
+  let dragStartX = 0, pillStartX = 0, isDraggingNav = false;
+  const getTabWidth = () => (navBar.clientWidth - 10) / 4;
+  function switchTab(idx) {
+    activeTab = Math.max(0, Math.min(3, idx));
+    document.querySelectorAll(".screen").forEach((s, i) => s.classList.toggle("active", i === activeTab));
+    document.querySelectorAll(".nav-item").forEach((n, i) => n.classList.toggle("active", i === activeTab));
+    navPill.classList.remove("dragging"); navPill.style.removeProperty("--drag-x");
+    navPill.style.transform = `translateX(${activeTab * getTabWidth()}px)`;
+  }
+  navBar.addEventListener("touchstart", (e) => { if (e.target.closest(".nav-item") && e.touches.length === 1) { dragStartX = e.touches[0].clientX; pillStartX = activeTab * getTabWidth(); isDraggingNav = true; navPill.classList.add("dragging"); } }, { passive: true });
+  navBar.addEventListener("touchmove", (e) => { if (!isDraggingNav) return; const dx = e.touches[0].clientX - dragStartX; const clamped = Math.max(0, Math.min(getTabWidth() * 3, pillStartX + dx)); navPill.style.setProperty("--drag-x", `${clamped}px`); const hoverIdx = Math.max(0, Math.min(3, Math.round(clamped / getTabWidth()))); document.querySelectorAll(".nav-item").forEach((n, i) => n.classList.toggle("active", i === hoverIdx)); }, { passive: true });
+  navBar.addEventListener("touchend", (e) => { if (!isDraggingNav) return; isDraggingNav = false; const dx = e.changedTouches[0].clientX - dragStartX; const clamped = Math.max(0, Math.min(getTabWidth() * 3, pillStartX + dx)); switchTab(Math.abs(dx) < 8 ? activeTab : Math.max(0, Math.min(3, Math.round(clamped / getTabWidth())))); });
+
+  const miniPlayer = document.getElementById("mini-player"), fullPlayer = document.getElementById("full-player");
+  let miniStartY = 0, miniDragging = false;
+  miniPlayer.addEventListener("touchstart", (e) => { if (!e.target.closest("button")) { miniStartY = e.touches[0].clientY; miniDragging = true; } }, { passive: true });
+  miniPlayer.addEventListener("touchmove", (e) => { if (!miniDragging) return; const dy = e.touches[0].clientY - miniStartY; if (dy < 0) miniPlayer.style.transform = `translateY(${Math.max(-90, dy)}px)`; }, { passive: true });
+  miniPlayer.addEventListener("touchend", (e) => { if (!miniDragging) return; miniDragging = false; const dy = e.changedTouches[0].clientY - miniStartY; miniPlayer.style.transform = ""; if (dy < -45) openFullPlayer(); });
+
+  let fpStartY = 0;
+  fullPlayer.addEventListener("touchstart", (e) => { fpStartY = e.touches[0].clientY; }, { passive: true });
+  fullPlayer.addEventListener("touchmove", (e) => { const dy = e.touches[0].clientY - fpStartY; if (dy > 0) fullPlayer.style.transform = `translateY(${dy}px)`; }, { passive: true });
+  fullPlayer.addEventListener("touchend", (e) => { const dy = e.changedTouches[0].clientY - fpStartY; fullPlayer.style.transform = ""; if (dy > 110) closeFullPlayer(); });
+
+  function openFullPlayer() { fullPlayer.style.transform = ""; fullPlayer.classList.add("open"); }
+  function closeFullPlayer() { fullPlayer.style.transform = ""; fullPlayer.classList.remove("open"); }
+  window.addEventListener("resize", () => switchTab(activeTab));
+
+  renderTracks(SEED_TRACKS, "quick-picks");
+  initMoods();
+  renderLibrary();
+  switchTab(0);
+</script>
+</body>
+</html>
